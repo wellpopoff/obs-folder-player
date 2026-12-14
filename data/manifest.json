@@ -1,0 +1,16 @@
+{
+  "display_name": "Folder Player",
+  "id": "folder-player",
+  "version": "1.0.0",
+  "name": "folder-player",
+  "description": "Cyclically plays images and videos from a folder",
+  "long_description": "A source that plays every image and video in a folder in a loop. Videos always play to the end; images are shown for a configurable time. The folder is re-scanned periodically so new and deleted files are picked up automatically.",
+  "os_arch": "windows-x64",
+  "urls": {
+    "repository": "",
+    "website": "",
+    "support": ""
+  },
+  "has_banner": false,
+  "has_icon": false
+}

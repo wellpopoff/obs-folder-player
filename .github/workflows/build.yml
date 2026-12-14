@@ -1,0 +1,77 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install CMake 3.30.5
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'cmake.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'cmake'
+          Invoke-WebRequest -Uri 'https://github.com/Kitware/CMake/releases/download/v3.30.5/cmake-3.30.5-windows-x86_64.zip' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $bin = Join-Path $dir 'cmake-3.30.5-windows-x86_64\bin'
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe') -and
+              -not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build plugin, portable package and installers
+        shell: pwsh
+        run: .\build.ps1 -Installer
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: folder-player-windows-x64
+          path: |
+            installers/FolderPlayer-Suite-Setup.exe
+            installers/FolderPlayer-Setup.exe
+            installers/FolderPlayer-portable-win64.zip
+            dist/folder-player.dll
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: folder-player-windows-x64
+          path: release-files
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-files/installers/FolderPlayer-Suite-Setup.exe
+            release-files/installers/FolderPlayer-Setup.exe
+            release-files/installers/FolderPlayer-portable-win64.zip
+            release-files/dist/folder-player.dll

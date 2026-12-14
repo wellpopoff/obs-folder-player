@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+*.lua text eol=lf
+*.iss text eol=crlf
+*.vbs text eol=crlf

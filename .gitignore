@@ -1,0 +1,43 @@
+# Build output
+/build_x64/
+/build_x86_64/
+/build_macos/
+/build_linux/
+/.deps/
+/dist/
+/installers/
+/.toolchain/
+/cmake/.CMakeBuildNumber
+
+# IDE / editors
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.so
+*.dll
+*.lib
+*.pdb
+*.ilk
+*.exe
+
+# Archives
+*.zip
+*.tar.gz
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Sync / backup leftovers
+*.conflict*
+*.bak

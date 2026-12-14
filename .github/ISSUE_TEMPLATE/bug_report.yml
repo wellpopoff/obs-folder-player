@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The OBS log is the most useful thing you can attach:
+        **Help → Log Files → View Current Log** — look for the `[folder-player]` lines
+        (`Settings applied`, `Settings loaded`, `Settings saved`, `Switcher: ...`).
+
+  - type: input
+    id: obs
+    attributes:
+      label: OBS Studio version
+      placeholder: "33.0.3"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 24H2 x64 / Ubuntu 24.04"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was the plugin installed?
+      options:
+        - FolderPlayer-Suite-Setup.exe
+        - FolderPlayer-Setup.exe
+        - FolderPlayer-portable-win64.zip
+        - Built from source (Linux)
+        - Built from source (Windows)
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, what you expected and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: OBS log
+      description: Paste the relevant part of the OBS log (especially the `[folder-player]` lines).
+      render: text
+    validations:
+      required: false
