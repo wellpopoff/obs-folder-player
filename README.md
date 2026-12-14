@@ -1,5 +1,7 @@
 # Folder Player for OBS Studio
 
+**English** | [Русский](README.ru.md)
+
 A native OBS Studio source plugin that plays the contents of a folder in a loop.
 The folder may contain both images and video files.
 

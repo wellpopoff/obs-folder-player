@@ -1,5 +1,7 @@
 # Installing Folder Player
 
+**English** | [Русский](INSTALL.ru.md)
+
 The plugin adds a **Folder Player** source and a dock panel to OBS Studio, plus
 an optional `auto_scene_switcher.lua` script. It works on Windows x64 and
 Linux x86_64.
