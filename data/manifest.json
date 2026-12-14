@@ -7,9 +7,9 @@
   "long_description": "A source that plays every image and video in a folder in a loop. Videos always play to the end; images are shown for a configurable time. The folder is re-scanned periodically so new and deleted files are picked up automatically.",
   "os_arch": "windows-x64",
   "urls": {
-    "repository": "",
-    "website": "",
-    "support": ""
+    "repository": "https://github.com/wellpopoff/obs-folder-player",
+    "website": "https://github.com/wellpopoff/obs-folder-player",
+    "support": "https://github.com/wellpopoff/obs-folder-player/issues"
   },
   "has_banner": false,
   "has_icon": false
