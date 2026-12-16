@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Folder Player для OBS Studio — циклический показ изображений и видео из папки</title>
+  <meta name="description" content="Folder Player для OBS Studio — нативный источник, который циклично показывает изображения и видео из папки: док-панель, случайный порядок, пересканирование и переключатель сцен день/ночь.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Folder Player для OBS Studio">
+  <meta property="og:description" content="Нативный источник OBS Studio: циклический показ изображений и видео из папки, док-панель, переключатель сцен день/ночь.">
+  <meta property="og:url" content="https://wellpopoff.github.io/obs-folder-player/">
+  <link rel="icon" href="images/logo.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #080d0b;
+      --bg-soft: #0f1814;
+      --panel: #101815;
+      --panel-2: #16211c;
+      --border: #273b32;
+      --text: #e8f2ed;
+      --muted: #8fa69b;
+      --accent: #4ade80;
+      --accent-2: #a7f3d0;
+      --accent-ink: #04150d;
+      --radius: 16px;
+      --shadow: 0 24px 60px rgb(0 0 0 / 45%);
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    img { max-width: 100%; height: auto; display: block; }
+
+    code {
+      font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+      font-size: 0.9em;
+      background: rgb(74 222 128 / 10%);
+      border: 1px solid rgb(74 222 128 / 22%);
+      border-radius: 6px;
+      padding: 0.1em 0.38em;
+      color: #c9f5dc;
+    }
+
+    .wrap {
+      width: min(100% - 40px, var(--max));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgb(8 13 11 / 86%);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.01em;
+    }
+
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 22px;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    main { overflow: clip; }
+
+    section { padding: 74px 0; }
+
+    .hero {
+      padding: 46px 0 70px;
+      background:
+        radial-gradient(900px 480px at 82% 8%, rgb(74 222 128 / 16%), transparent 65%),
+        radial-gradient(700px 420px at 0% 30%, rgb(167 243 208 / 8%), transparent 60%);
+    }
+
+    .hero-single { max-width: 840px; }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--accent-2);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: clamp(2.15rem, 5vw, 3.6rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    h1 .name { color: var(--accent); }
+
+    .lead {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 1.12rem;
+      max-width: 62ch;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.98rem;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, #6ee7a8, #22c77a);
+      border-color: #6ee7a8;
+      color: var(--accent-ink);
+    }
+
+    .btn.primary:hover { border-color: #a7f3d0; }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .section-head {
+      max-width: 68ch;
+      margin-bottom: 34px;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      line-height: 1.35;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.97rem;
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 26px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+    }
+
+    .panel h3 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+
+    ol.steps {
+      margin: 0;
+      padding-left: 1.3em;
+      color: var(--muted);
+    }
+
+    ol.steps li { margin-bottom: 8px; }
+    ol.steps li:last-child { margin-bottom: 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    th, td {
+      padding: 7px 0;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid rgb(39 59 50 / 70%);
+    }
+
+    tr:last-child td { border-bottom: 0; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child { white-space: nowrap; padding-right: 14px; width: 46%; }
+    td { color: var(--muted); }
+
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .download-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 26px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+    }
+
+    .download-card h3 { margin: 0; font-size: 1.18rem; }
+    .download-card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+    .download-card .btn { margin-top: auto; }
+    .download-card .spacer { flex: 1; }
+
+    .note {
+      margin: 0;
+      padding: 18px 22px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      background: var(--bg-soft);
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .note strong { color: var(--text); }
+
+    .docs-links {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 22px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .docs-links a {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .docs-links a::before {
+      content: "→";
+      color: var(--accent);
+    }
+
+    .site-footer {
+      padding: 34px 0 46px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 28px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+    }
+
+    @media (max-width: 860px) {
+      .start-grid { grid-template-columns: 1fr; }
+      .docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 620px) {
+      body { font-size: 16px; }
+      section { padding: 54px 0; }
+      .cards, .download-grid, .docs-links { grid-template-columns: 1fr; }
+      .panel, .card, .download-card { padding: 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top">
+        <img src="images/logo.svg" alt="" width="32" height="32">
+        <span>Folder Player</span>
+      </a>
+      <nav class="nav-links" aria-label="Разделы страницы">
+        <a href="#features">Возможности</a>
+        <a href="#start">Быстрый старт</a>
+        <a href="#install">Установка</a>
+        <a href="#docs">Документация</a>
+        <a href="https://github.com/wellpopoff/obs-folder-player" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-single">
+        <p class="eyebrow">OBS Studio 31.1+ · Windows x64 · Linux x86_64 · GPL-2.0-or-later</p>
+        <h1><span class="name">Folder Player</span> — циклический показ медиафайлов в OBS Studio</h1>
+        <p class="lead">
+          Нативный источник для OBS Studio: циклично воспроизводит изображения и видео
+          из папки, включая вложенные. Есть док-панель, настройка длительности,
+          случайный порядок, пересканирование и встроенный переключатель сцен день/ночь.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/wellpopoff/obs-folder-player/releases/latest/download/FolderPlayer-Suite-Setup.exe">Скачать для Windows</a>
+          <a class="btn" href="https://github.com/wellpopoff/obs-folder-player/releases/latest/download/FolderPlayer-portable-win64.zip">Портативная версия</a>
+        </div>
+        <p class="hint">Версия 1.0.0 · OBS Studio 31.1+ · Windows x64 · Linux — сборка из исходников · <a href="https://github.com/wellpopoff/obs-folder-player/releases">все релизы</a></p>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Возможности</h2>
+          <p>Нативный источник OBS с док-панелью и переключателем сцен день/ночь.</p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <h3>Циклический показ из папки</h3>
+            <p>
+              Изображения и видео из выбранной папки повторяются по кругу; вложенные
+              папки тоже просматриваются.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Видео всегда доигрывает</h3>
+            <p>
+              Следующий файл начинается только после того, как текущее видео
+              проиграно до конца.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Длительность и порядок</h3>
+            <p>
+              Длительность показа изображений настраивается (по умолчанию 10 секунд).
+              Порядок — по порядку (сортировка по пути) или случайно.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Пересканирование папки</h3>
+            <p>
+              Папка пересканируется через заданный интервал: новые файлы появляются,
+              удалённые исчезают, а текущий файл не прерывается, пока он существует.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Форматы</h3>
+            <p>
+              Изображения: <code>jpg jpeg png gif bmp webp tiff tif</code>;
+              видео: <code>mp4 mov mkv avi webm m4v</code>. Анимированные GIF
+              воспроизводятся.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Канвас и пропорции</h3>
+            <p>
+              Содержимое вписывается в настраиваемый канвас с сохранением пропорций —
+              с полями по краям.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Док-панель</h3>
+            <p>
+              Выбор источника, папка, длительность изображений, порядок, интервал
+              пересканирования, канвас и кнопки «Пред.», «След.», «Пауза»,
+              «Рескан сейчас». Настройки сохраняются в коллекции сцен OBS.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Переключатель сцен день/ночь</h3>
+            <p>
+              Встроен в тот же док: включите его, выберите дневную и ночную сцены и
+              время начала. Настройки хранятся отдельно для каждой коллекции сцен.
+              Есть необязательный Lua-скрипт <code>auto_scene_switcher.lua</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Быстрый старт</h2>
+          <p>Несколько шагов до циклического показа медиафайлов в OBS Studio.</p>
+        </div>
+        <div class="start-grid">
+          <div class="panel">
+            <h3>Первые шаги</h3>
+            <ol class="steps">
+              <li>Установите плагин и перезапустите OBS Studio.</li>
+              <li>В OBS откройте <strong>Источники → + → Folder Player</strong>.</li>
+              <li>Выберите папку и настройте длительность, порядок и интервал пересканирования.</li>
+              <li>Откройте док <strong>Панели → Folder Player</strong> — там кнопки управления и переключатель сцен день/ночь.</li>
+            </ol>
+          </div>
+          <div class="panel">
+            <h3>Переключатель сцен день/ночь</h3>
+            <ol class="steps">
+              <li>В доке включите <strong>«Переключение сцен день/ночь»</strong>.</li>
+              <li>Выберите дневную и ночную сцены и время их начала.</li>
+              <li>Нажмите <strong>«Применить сейчас»</strong> или дождитесь таймера.</li>
+              <li>Не включайте одновременно встроенный переключатель и Lua-скрипт.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Установка</h2>
+          <p>Готовые сборки для Windows x64 и сборка из исходников для Linux.</p>
+        </div>
+        <div class="download-grid">
+          <article class="download-card">
+            <h3>Установщик с лаунчером</h3>
+            <p><code>FolderPlayer-Suite-Setup.exe</code></p>
+            <p>
+              <strong>Рекомендуется.</strong> Плагин и лаунчер, который убирает окно
+              OBS «OBS Studio did not properly shut down / Run in Safe Mode?» после
+              аварийного завершения. Перенаправляет ярлыки OBS Studio на лаунчер.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn primary" href="https://github.com/wellpopoff/obs-folder-player/releases/latest/download/FolderPlayer-Suite-Setup.exe">Скачать Suite</a>
+          </article>
+          <article class="download-card">
+            <h3>Только плагин</h3>
+            <p><code>FolderPlayer-Setup.exe</code></p>
+            <p>
+              Устанавливает один плагин в
+              <code>C:\ProgramData\obs-studio\plugins\folder-player</code>.
+              После установки перезапустите OBS Studio.
+            </p>
+            <div class="spacer"></div>
+            <a class="btn" href="https://github.com/wellpopoff/obs-folder-player/releases/latest/download/FolderPlayer-Setup.exe">Скачать плагин</a>
+          </article>
+        </div>
+        <p class="note">
+          <strong>Требуется OBS Studio 31.1 или новее</strong> (проверено на OBS 33.0.3
+          под Windows 11). Без прав администратора ставится портативная версия
+          <a href="https://github.com/wellpopoff/obs-folder-player/releases/latest/download/FolderPlayer-portable-win64.zip">FolderPlayer-portable-win64.zip</a>.
+          Linux x86_64 поддерживается — сборка из исходников по
+          <a href="https://github.com/wellpopoff/obs-folder-player/blob/main/linux/README.md">linux/README.md</a>.
+          При удалении установщик с лаунчером возвращает ярлыки OBS Studio к обычному запуску.
+        </p>
+      </div>
+    </section>
+
+    <section id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Документация</h2>
+          <p>Установка, сборка, руководство и история изменений.</p>
+        </div>
+        <ul class="docs-links">
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/README.ru.md">README (RU)</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/README.md">README (EN)</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/INSTALL.ru.md">Установка (RU)</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/INSTALL.md">Installation (EN)</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/BUILD.md">Сборка из исходников</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/linux/README.md">Сборка для Linux</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/CHANGELOG.md">История изменений</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/CONTRIBUTING.md">Участие в проекте</a></li>
+          <li><a href="https://github.com/wellpopoff/obs-folder-player/blob/main/LICENSE">Лицензия</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p style="margin: 0; max-width: 62ch;">
+        Код Folder Player распространяется по лицензии GPL-2.0-or-later.
+        Код и документация частично подготовлены с помощью ИИ под управлением
+        и проверкой автора.
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/wellpopoff/obs-folder-player" rel="noopener">GitHub</a>
+        <a href="https://github.com/wellpopoff/obs-folder-player/releases" rel="noopener">Релизы</a>
+        <a href="https://github.com/wellpopoff/obs-folder-player/issues" rel="noopener">Сообщить об ошибке</a>
+        <a href="https://github.com/wellpopoff/obs-folder-player/blob/main/LICENSE" rel="noopener">Лицензия</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
